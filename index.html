@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SVG Meta Injector — Embed Metadata Into SVG Files</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 900px; margin: 0 auto; }
+        header { text-align: center; padding: 30px 0; }
+        header h1 { font-size: 2.2rem; background: linear-gradient(90deg, #60a5fa, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        header p { color: #94a3b8; margin-top: 8px; }
+        .badge { display: inline-block; background: #22c55e; color: white; padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; margin-top: 10px; }
+
+        .panel { background: #1e293b; border-radius: 16px; padding: 24px; margin-bottom: 20px; border: 1px solid #334155; }
+        .panel h2 { color: #60a5fa; margin-bottom: 16px; font-size: 1.1rem; }
+
+        .drop-zone {
+            border: 2px dashed #475569; border-radius: 12px; padding: 50px 20px;
+            text-align: center; cursor: pointer; background: #0f172a; transition: all 0.3s;
+        }
+        .drop-zone:hover, .drop-zone.dragover { border-color: #60a5fa; background: #1e293b; }
+        .drop-zone span { font-size: 3rem; }
+        .drop-zone p { color: #94a3b8; margin-top: 10px; }
+        input[type="file"] { display: none; }
+
+        .file-info {
+            background: #0f172a; border: 1px solid #334155; border-radius: 10px;
+            padding: 16px; margin-top: 16px; display: flex; align-items: center; gap: 16px;
+        }
+        .file-info .thumb { width: 80px; height: 80px; border-radius: 8px; background: #1e293b; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        .file-info .thumb svg { max-width: 100%; max-height: 100%; }
+        .file-info .details { flex: 1; }
+        .file-info .name { font-weight: 600; color: #f1f5f9; }
+        .file-info .meta { color: #64748b; font-size: 0.85rem; margin-top: 4px; }
+
+        label { display: block; color: #94a3b8; font-size: 0.9rem; margin-bottom: 6px; font-weight: 500; }
+        select, input[type="text"], textarea {
+            width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid #475569;
+            background: #0f172a; color: #e2e8f0; font-size: 0.95rem; font-family: inherit;
+        }
+        textarea { min-height: 80px; resize: vertical; }
+        select:focus, input:focus, textarea:focus { outline: none; border-color: #60a5fa; }
+
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
+
+        .field-group { margin-bottom: 16px; }
+        .char-count { float: right; color: #64748b; font-size: 0.8rem; }
+        .char-count.warning { color: #eab308; }
+        .char-count.danger { color: #ef4444; }
+
+        .btn {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: white; border: none;
+            padding: 14px 32px; border-radius: 10px; font-size: 1rem; font-weight: 600;
+            cursor: pointer; transition: transform 0.2s; display: inline-flex; align-items: center; gap: 8px;
+        }
+        .btn:hover { transform: translateY(-2px); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        .btn-success { background: linear-gradient(135deg, #22c55e, #16a34a); }
+        .btn-secondary { background: #334155; }
+
+        .preview-box {
+            background: #0f172a; border: 1px solid #334155; border-radius: 10px;
+            padding: 16px; margin-top: 16px; font-family: monospace; font-size: 0.85rem;
+            color: #94a3b8; max-height: 300px; overflow-y: auto; white-space: pre-wrap; word-break: break-all;
+        }
+        .preview-box .tag { color: #f472b6; }
+        .preview-box .attr { color: #60a5fa; }
+        .preview-box .val { color: #a3e635; }
+        .preview-box .comment { color: #64748b; }
+
+        .hidden { display: none; }
+
+        .toast {
+            position: fixed; bottom: 20px; right: 20px; background: #22c55e; color: white;
+            padding: 12px 24px; border-radius: 10px; font-weight: 600; transform: translateY(100px);
+            transition: transform 0.3s; z-index: 1000;
+        }
+        .toast.show { transform: translateY(0); }
+
+        .platform-badge {
+            display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 0.75rem;
+            background: #334155; color: #94a3b8; margin-right: 6px; margin-bottom: 6px;
+        }
+        .platform-badge.active { background: #3b82f6; color: white; }
+
+        .tips { background: #1e293b; border-left: 4px solid #22c55e; padding: 16px; border-radius: 0 8px 8px 0; margin-top: 20px; }
+        .tips h4 { color: #22c55e; margin-bottom: 8px; }
+        .tips ul { margin-left: 18px; color: #94a3b8; }
+        .tips li { margin-bottom: 6px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>SVG Meta Injector</h1>
+            <p>Upload SVG &rarr; Auto-Generate Metadata &rarr; Download with Metadata Embedded</p>
+            <span class="badge">100% Free &bull; 100% Private &bull; No API</span>
+        </header>
+
+        <div class="panel">
+            <h2>&#128450; Upload SVG File</h2>
+            <div class="drop-zone" id="dropZone">
+                <span>&#128193;</span>
+                <p><strong>Drop SVG file here</strong> or click to browse</p>
+                <p style="color:#64748b;font-size:0.85rem;margin-top:6px;">Supports: .svg files only</p>
+                <input type="file" id="fileInput" accept=".svg">
+            </div>
+            <div id="filePreview" class="hidden"></div>
+        </div>
+
+        <div class="panel hidden" id="configPanel">
+            <h2>&#9881; Target Platform</h2>
+            <div style="margin-bottom:16px;">
+                <span class="platform-badge active" data-platform="shutterstock">Shutterstock</span>
+                <span class="platform-badge" data-platform="adobe">Adobe Stock</span>
+                <span class="platform-badge" data-platform="freepik">Freepik</span>
+                <span class="platform-badge" data-platform="getty">Getty Images</span>
+                <span class="platform-badge" data-platform="dreamstime">Dreamstime</span>
+                <span class="platform-badge" data-platform="alamy">Alamy</span>
+                <span class="platform-badge" data-platform="vecteezy">Vecteezy</span>
+                <span class="platform-badge" data-platform="generic">Generic</span>
+            </div>
+
+            <div class="grid-2">
+                <div class="field-group">
+                    <label>Category</label>
+                    <select id="category">
+                        <option value="auto" selected>Auto-Detect from Filename</option>
+                        <option value="vector">Vector / Illustration</option>
+                        <option value="icon">Icon / UI</option>
+                        <option value="logo">Logo / Branding</option>
+                        <option value="pattern">Pattern / Background</option>
+                        <option value="infographic">Infographic / Chart</option>
+                        <option value="social">Social Media Template</option>
+                        <option value="floral">Floral / Botanical</option>
+                        <option value="geometric">Geometric / Abstract</option>
+                        <option value="business">Business / Corporate</option>
+                        <option value="holiday">Holiday / Seasonal</option>
+                        <option value="watercolor">Watercolor / Hand Drawn</option>
+                    </select>
+                </div>
+                <div class="field-group">
+                    <label>Extra Keywords (comma separated)</label>
+                    <input type="text" id="customKeywords" placeholder="e.g., minimalist, modern, premium">
+                </div>
+            </div>
+
+            <div class="field-group">
+                <label>Title <span class="char-count" id="titleCount">0/200</span></label>
+                <input type="text" id="titleInput" placeholder="Auto-generated title will appear here...">
+            </div>
+
+            <div class="field-group">
+                <label>Description <span class="char-count" id="descCount">0/200</span></label>
+                <textarea id="descInput" placeholder="Auto-generated description will appear here..."></textarea>
+            </div>
+
+            <div class="field-group">
+                <label>Keywords <span class="char-count" id="keywordCount">0/50</span></label>
+                <textarea id="keywordsInput" placeholder="Auto-generated keywords will appear here..." style="min-height:60px;"></textarea>
+            </div>
+
+            <div style="text-align:center; margin-top:20px;">
+                <button class="btn" id="generateBtn">&#9889; Regenerate Metadata</button>
+                <button class="btn btn-success hidden" id="downloadBtn" style="margin-left:10px;">&#128229; Download SVG with Metadata</button>
+            </div>
+        </div>
+
+        <div class="panel hidden" id="previewPanel">
+            <h2>&#128220; SVG Metadata Preview</h2>
+            <div class="preview-box" id="previewBox"></div>
+        </div>
+
+        <div class="tips">
+            <h4>&#128161; How It Works</h4>
+            <ul>
+                <li><strong>Upload SVG:</strong> Select any .svg file from your computer.</li>
+                <li><strong>Auto-Generate:</strong> The app reads your filename, SVG content, and auto-creates SEO metadata.</li>
+                <li><strong>Edit if Needed:</strong> You can modify the title, description, and keywords before downloading.</li>
+                <li><strong>Download:</strong> The SVG file is injected with Dublin Core + XMP metadata and downloaded.</li>
+                <li><strong>Stock Ready:</strong> Metadata is compatible with Adobe Stock, Shutterstock, Freepik, and all major platforms.</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="toast" id="toast">Downloaded successfully!</div>
+
+    <script src="app.js"></script>
+</body>
+</html>
